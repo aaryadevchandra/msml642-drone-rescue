@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+# outputs of training, evaluation and recording
+runs/
+videos/
+ppo3d/runs/
+ppo3d/videos/
+eval_results.csv
+/*.csv

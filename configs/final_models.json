@@ -1,0 +1,29 @@
+{
+  "_about": "The three final policies, how each is evaluated, and the recorded result of that evaluation. Seed bases: training used worker seeds 0-7; the in-training held-out check (checkpoint selection) used 300-307; the test sets below share no layout with either. Paths are relative to the repository root.",
+  "models": {
+    "scattered_debris": {
+      "model": "models/scattered_debris.pt",
+      "sensor": "v3",
+      "evaluate_args": ["--scene", "scattered_debris", "--shield-k", "6", "--shield-dmin", "0.25"],
+      "seed_bases": [400, 500],
+      "reference": ["reference/scattered_debris_s400.csv", "reference/scattered_debris_s500.csv"],
+      "expected": {"n": 450, "success": 0.8444, "crash": 0.0044, "timeout": 0.1511}
+    },
+    "narrow_channel": {
+      "model": "models/narrow_channel.pt",
+      "sensor": "v2",
+      "evaluate_args": ["--scene", "narrow_channel"],
+      "seed_bases": [100, 200],
+      "reference": ["reference/narrow_channel_s100.csv", "reference/narrow_channel_s200.csv"],
+      "expected": {"n": 126, "success": 0.9921, "crash": 0.0079, "timeout": 0.0}
+    },
+    "aperture_field": {
+      "model": "models/aperture_field.pt",
+      "sensor": "v3",
+      "evaluate_args": ["--scene", "aperture_field", "--reps", "4"],
+      "seed_bases": [100, 200],
+      "reference": ["reference/aperture_field_s100.csv", "reference/aperture_field_s200.csv"],
+      "expected": {"n": 1024, "success": 0.7842, "crash": 0.1553, "timeout": 0.0605}
+    }
+  }
+}

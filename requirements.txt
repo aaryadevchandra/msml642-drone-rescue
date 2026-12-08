@@ -1,0 +1,5 @@
+# Python 3.10. Versions the reported results were produced and verified with.
+numpy==2.2.6
+torch==2.11.0
+pybullet==3.2.7
+Pillow==12.3.0

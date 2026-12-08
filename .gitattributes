@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.pt binary
+*.png binary
+# checksummed files: never convert line endings
+reference/*.csv -text
+configs/*.json -text
+SHA256SUMS -text
