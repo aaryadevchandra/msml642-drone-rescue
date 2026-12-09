@@ -14,6 +14,10 @@ The simulator is written directly on PyBullet: a 0.5 kg quadrotor driven by four
 rotor forces, a cascaded velocity -> attitude controller (the policy commands a
 3-D velocity, at most 1.8 m/s), 48 Hz control, 240 Hz physics.
 
+Phase 3 puts the three courses side by side in one field with **three drones and
+three targets** (one per course); any drone may rescue any target, and an episode
+succeeds only when all three are rescued.
+
 ## Results
 
 Final models, flown with exploration noise off, on layouts never used in training or
@@ -42,6 +46,37 @@ policy never trained with it. Without it the same policy scores 75.1% [71, 79]
 The reward's progress term pays the decrease in path distance each step
 (`10 (d_prev - d_now)`); it is not potential-based shaping.
 
+### Three drones in the combined field (Phase 3)
+
+The courses sit side by side, 8.4 m apart (24.8 m x 8 m), separated by a wall up to
+2.4 m (aperture | scattered) and a full wall with one 1.5 m x 1.6 m doorway at the
+tunnel mouth (scattered | channel). Three drones are dropped at random courses'
+start boxes; each heads for the remaining target nearest to it along the shortest
+path, re-chosen whenever a target is rescued. Drones sense only with their own
+rays (which hit the other drones); there is no communication. Timeout 2400 steps
+(50 s).
+
+The final controller is a **hybrid**:
+
+- inside a course, the drone is flown by that course's final model above (unchanged);
+- on legs toward a target in another course, a **hand-written path follower** flies it
+  toward the point 1.5 m ahead on its shortest path, at 1.26 m/s, with the safety filter on;
+- a drone entering the channel keeps the path follower until it reaches the channel's
+  start box, then holds for 0.5 s and gets a fresh memory map before the channel model
+  takes over.
+
+The path follower and the hand-off use the planned path (privileged); only the
+in-course flying is learned.
+
+| controller (fresh layouts, seed bases 500-507, 256 episodes) | all 3 rescued [95% CI] | targets rescued (of 3) | drones crashed (of 3) |
+|---|---|---|---|
+| the three course models alone, no transit controller | 13.3% [10, 18] | 1.73 | 1.61 |
+| **hybrid (final)** | **85.2%** [80, 89] | 2.77 | 0.86 |
+
+Multi-agent training with independent PPO (`ppo3d/train_multi.py`) was tested as an
+ablation: it raised the no-transit result to 31.2%, but inside the hybrid it scored
+80.9%, no better than the course models (p = 0.14).
+
 ## Layout
 
 ```
@@ -57,19 +92,24 @@ ppo3d/                 simulator, environment, policy, PPO and tools
   check_env.py         feasibility check with a non-learned path-following controller
   record.py            headless GIF recording; filmstrip.py turns GIFs into figures
   warm_start_v3.py     converts a sensor-v2 checkpoint to v3 (new inputs zero-weighted)
+  multi_env.py         the combined field: three courses, three drones, three targets
+  evaluate_multi.py    noise-off evaluation in the combined field, incl. the hybrid controller
+  train_multi.py       independent PPO in the combined field (the Phase 3 ablation)
+  multi_vecenv.py      one process per combined-field environment, for train_multi.py
 models/                the three final policies (network + observation normaliser)
-configs/final_models.json   per model: sensor, evaluation settings, test seeds, recorded result
-reference/             recorded per-episode test results of the final models
+configs/final_models.json   per result: model, evaluation settings, test seeds, recorded result
+reference/             recorded per-episode test results (three courses + combined field)
 SHA256SUMS             checksums of models/, reference/ and configs/
 scripts/reproduce.py   re-runs the final models and compares with reference/
 scripts/verify_checksums.py
-scripts/demo.py        flies one episode per course and narrates it
+scripts/demo.py        flies one episode per course, then one three-drone episode, and narrates them
 tests/                 unit tests
 ```
 
 ## Setup
 
 Python 3.10. CPU is enough for evaluation; PyBullet stepping is the bottleneck.
+The combined field also needs SciPy (shortest paths over its larger grid).
 
 ```
 python -m venv .venv
@@ -88,17 +128,19 @@ All commands run from the repository root.
 ```
 python -m unittest discover -s tests -v      # ~10 s
 python scripts/verify_checksums.py           # models and reference data are intact
-python scripts/demo.py                       # one narrated episode per course (~15 s)
-python scripts/reproduce.py --quick          # 1 of 8 layout seeds per test set (~3 min)
-python scripts/reproduce.py                  # full test sets, 1,600 episodes (~20-30 min, 8 processes)
+python scripts/demo.py                       # one narrated episode per course + one three-drone episode (~1 min)
+python scripts/reproduce.py --quick          # 1 of 8 layout seeds per test set (~5 min)
+python scripts/reproduce.py                  # full test sets, 1,856 episodes (~30-45 min, 8 processes)
+python scripts/reproduce.py --only multi_drone   # the three-drone result alone (~10 min)
 ```
 
-`reproduce.py` re-runs each final model on its recorded test set and compares every
-episode (verdict, steps, start distance, closest approach, contacts, filter use) with
-`reference/`, then checks the success / crash / timeout rates against
-`configs/final_models.json`. It prints the largest difference per column and exits 0
-only if everything matches. Evaluation is deterministic, so on the pinned versions
-every value matches exactly.
+`reproduce.py` re-runs each final result on its recorded test set and compares every
+episode with `reference/`: the verdict, and every recorded column (steps, start
+distance, closest approach, contacts, filter use; for the combined field, targets
+rescued, which drone rescued which target and when, crashes). It then checks the
+outcome rates against `configs/final_models.json`, prints the largest difference per
+column and exits 0 only if everything matches. Evaluation is deterministic, so on the
+pinned versions every value matches exactly.
 
 One model at a time, by hand:
 
@@ -108,7 +150,15 @@ python ppo3d/evaluate.py models/narrow_channel.pt --scene narrow_channel --seed-
 python ppo3d/evaluate.py models/aperture_field.pt --scene aperture_field --reps 4 --seed-base 100 --out a100.csv
 ```
 
-(and seed bases 500 / 200 / 200). Watch a model fly: `python ppo3d/train.py watch
+(and seed bases 500 / 200 / 200). The three-drone result:
+
+```
+python ppo3d/evaluate_multi.py --shield 6,6,6 --seed-base 500 --pool 8 --reps 4 \
+    --subgoals carrot --route goal --transit scripted --handoff 2 --settle 24 --reset-map --out m500.csv
+```
+
+Leave out the options from `--subgoals` on for the three course models alone (13.3%).
+Watch a model fly: `python ppo3d/train.py watch
 --scene aperture_field` (PyBullet GUI), or record a GIF:
 `python ppo3d/record.py --scene aperture_field --controller policy --outdir videos`.
 
@@ -123,6 +173,11 @@ builds layouts `s * 10000 + i`.
 | in-training held-out check (checkpoint selection) | 300-307 |
 | test, narrow_channel and aperture_field | 100-107, 200-207 |
 | test, scattered_debris (fresh set, used for no choice) | 400-407, 500-507 |
+| combined field: design choices (selection) | 300-307 |
+| combined field: one intermediate check | 400-407 |
+| combined field: test (fresh set, used for no choice) | 500-507 |
+
+In the combined field each worker seed builds 8 combined layouts, each dropped 4 times.
 
 ## Training
 
@@ -174,3 +229,20 @@ scattered_debris practice-start region was widened before the `--lr 1e-4` stage 
 the code ships the wider version, so the first two scattered stages do not rerun
 bit-for-bit. Training uses GPU if available; expect ~1,500-2,300 steps/s with 8
 environment processes.
+
+### Phase 3 ablation (independent PPO in the combined field)
+
+The final three-drone result uses no multi-agent training. The ablation's two runs:
+
+```
+# run 1: the three course policies, warm-started from models/, all trained
+python ppo3d/train_multi.py --out runs/multi_ippo --envs 8 --rollout 256 --steps 5000000 --eval-every 1000000
+# run 2: course policies frozen, a fourth "transit" policy trained for legs between courses
+python ppo3d/train_multi.py --out runs/multi_transit --route goal --freeze 0,1,2 --envs 8 --rollout 256 \
+    --steps 5000000 --eval-every 1000000
+```
+
+Each saves `ippo_best_eval.pt`, picked by a held-out check on seeds 300-307. Evaluate one
+with `python ppo3d/evaluate_multi.py --ippo runs/multi_ippo/ippo_best_eval.pt ...` (same
+options as above; the reported run-1 checkpoint is from 2M drone-steps). These
+checkpoints are not shipped, and retraining will not reproduce them bit-for-bit.

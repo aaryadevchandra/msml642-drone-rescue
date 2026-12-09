@@ -1,13 +1,17 @@
 """
-Fly one episode with a final model and narrate it. Headless, takes seconds.
+Fly one episode with a final model and narrate it. Headless, takes seconds
+(the three-drone episode about a minute).
 
-    python scripts/demo.py                                  # all three courses
+    python scripts/demo.py                                  # all three courses + three drones
     python scripts/demo.py --scene aperture_field --seed 101
     python scripts/demo.py --scene narrow_channel --gui      # PyBullet window
+    python scripts/demo.py --scene multi_drone --seed 500    # three drones, combined field
 
 The layouts come from seed bases outside the training set (default 100). The
 scattered_debris model is flown with the velocity safety filter on, as in its
-evaluation. For a GIF use ppo3d/record.py --controller policy.
+evaluation; the three-drone episode uses exactly the evaluated hybrid controller
+(configs/final_models.json, multi_drone). For a GIF use ppo3d/record.py
+--controller policy.
 """
 import argparse
 import json
@@ -62,6 +66,43 @@ def fly(name, cfg, seed, gui):
     return info["outcome"]
 
 
+def fly_multi(cfg, seed, gui):
+    import numpy as np
+    import evaluate_multi as em
+    from multi_env import MultiDroneEnv, region_of
+
+    c = cfg["multi_drone"]
+    argv = [os.path.join(ROOT, v) if v == "models" else v for v in c["evaluate_args"]]
+    _, a = em.parse_args(argv)
+    env = MultiDroneEnv(pool_size=1, seed=seed, shield=a["shield"], subgoals=a["subgoals"],
+                        gui=gui)
+    pols = em.load_policies(a)
+    env.rng = np.random.default_rng([seed, 7])
+    names = ("aperture", "scattered", "channel")
+    print(f"\nmulti_drone: three drones, combined field, layout seed {seed}")
+    last = {}
+
+    def on_step(step, k, q, mode, goal):
+        if gui and k == 0:
+            time.sleep(1.0 / 48)
+        what = (mode, goal, names[region_of(q[0])])
+        if last.get(k) != what or step % 400 == 0:
+            last[k] = what
+            ctrl = "path follower" if mode == "transit" else (
+                "settling" if mode == "settle" else f"{what[2]} policy")
+            print(f"  step {step:4d}  drone {k + 1}  in {what[2]:9s}  -> target T{goal + 1}  "
+                  f"({ctrl})")
+
+    info, _ = em.run_episode(env, pols, a, 0, on_step=on_step)
+    for j, (t, b) in enumerate(zip(env.rescued_at, env.rescued_by)):
+        print(f"  T{j + 1} ({names[j]}): " + (f"rescued by drone {b + 1} at step {t}"
+                                              if t is not None else "not rescued"))
+    print(f"  -> {info['outcome']} after {env.steps} steps ({env.steps / 48:.1f} s), "
+          f"{info['rescued']} of 3 targets rescued")
+    env.close()
+    return info["outcome"]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", default="all")
@@ -71,7 +112,10 @@ def main():
     cfg = json.load(open(os.path.join(ROOT, "configs", "final_models.json")))["models"]
     names = list(cfg) if args.scene == "all" else [args.scene]
     for n in names:
-        fly(n, cfg, args.seed, args.gui)
+        if n == "multi_drone":
+            fly_multi(cfg, args.seed if args.scene == n else 500, args.gui)
+        else:
+            fly(n, cfg, args.seed, args.gui)
 
 
 if __name__ == "__main__":

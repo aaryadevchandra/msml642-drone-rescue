@@ -1,6 +1,6 @@
 """
-Fast checks of the environment, the geodesic field, the safety filter and the
-shipped models. Run from the repository root:
+Fast checks of the environment, the geodesic field, the safety filter, the
+three-drone combined field and the shipped models. Run from the repository root:
 
     python -m unittest discover -s tests -v
 """
@@ -113,6 +113,8 @@ class TestModels(unittest.TestCase):
         import torch
         from policy import ActorCritic, RunningNorm
         for name, c in CFG.items():
+            if "sensor" not in c:       # multi_drone: flies the three models above
+                continue
             ck = torch.load(os.path.join(ROOT, c["model"]), map_location="cpu", weights_only=False)
             self.assertEqual(ck["sensor"], c["sensor"], name)
             env = RescueDroneEnv(scene="scattered_debris", pool_size=1, seed=3, sensor=ck["sensor"])
@@ -131,6 +133,7 @@ class TestModels(unittest.TestCase):
     def test_config_points_at_shipped_files(self):
         for name, c in CFG.items():
             self.assertTrue(os.path.exists(os.path.join(ROOT, c["model"])), name)
+            self.assertTrue(os.path.exists(os.path.join(ROOT, c["evaluator"])), name)
             for r in c["reference"]:
                 self.assertTrue(os.path.exists(os.path.join(ROOT, r)), r)
 
@@ -142,9 +145,54 @@ class TestModels(unittest.TestCase):
                 with open(os.path.join(ROOT, p), newline="") as f:
                     rows += list(csv.DictReader(f))
             self.assertEqual(len(rows), c["expected"]["n"], name)
-            for o in ("success", "crash", "timeout"):
+            for o in [o for o in c["expected"] if o != "n"]:
                 rate = sum(r["outcome"] == o for r in rows) / len(rows)
                 self.assertAlmostEqual(rate, c["expected"][o], places=4, msg=f"{name} {o}")
+
+
+class TestMultiDrone(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from multi_env import MultiDroneEnv
+        cls.env = MultiDroneEnv(pool_size=1, seed=3, shield=(6, 6, 6), subgoals="carrot")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.env.close()
+
+    def test_one_target_per_region(self):
+        from multi_env import region_of
+        self.env.reset(idx=0)
+        self.assertEqual([region_of(t[0]) for t in self.env.targets], [0, 1, 2])
+
+    def test_observations_match_the_single_course_policies(self):
+        self.env.reset(idx=0)
+        for k in range(3):
+            self.assertEqual(len(self.env.observe(k, "v3")), 1664)
+            self.assertEqual(len(self.env.observe(k, "v2")), 1661)
+
+    def test_drones_head_for_reachable_targets(self):
+        self.env.reset(idx=0)
+        for a in self.env.agents:
+            self.assertTrue(np.isfinite(a._prev_d))
+            self.assertGreater(a._prev_d, 0.0)
+
+    def test_path_point_is_closer_to_the_target(self):
+        # the transit controller's path point lies on the shortest path, ahead of the drone
+        self.env.reset(idx=0)
+        a = self.env.agents[0]
+        pos = a._state()[0]
+        q = self.env._exit_point(a.gf, pos, ahead=1.5)
+        if q is not None:
+            self.assertLess(a.gf.distance(q), a.gf.distance(pos))
+
+    def test_hovering_drones_do_not_crash(self):
+        self.env.reset(idx=0)
+        for _ in range(20):
+            _, rew, done, info = self.env.step(np.zeros((3, 3)))
+        self.assertFalse(done)
+        self.assertEqual(len(rew), 3)
+        self.assertTrue(all(self.env.active))
 
 
 if __name__ == "__main__":
