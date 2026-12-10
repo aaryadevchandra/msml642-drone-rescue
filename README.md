@@ -7,7 +7,7 @@ constrained geometry:
 | course | the hard part |
 |---|---|
 | `scattered_debris` | ~20 blocks up to 3 m tall, little free space at flying height |
-| `narrow_channel` | a roofed, winding tunnel barely wider than the drone |
+| `narrow_channel` | a roofed, winding tunnel about 1.1 m wide |
 | `aperture_field` | the target lies under a debris slab, reachable only through a few holes |
 
 The simulator is written directly on PyBullet: a 0.5 kg quadrotor driven by four
@@ -18,6 +18,9 @@ With three drones, two set-ups: **three drones and three targets in one course**
 flown by one shared policy, and (Phase 3) the three courses side by side in one
 field, one target per course. In both, any drone may rescue any target, and an
 episode succeeds only when all three are rescued.
+
+The version submitted for grading is the tag **`v1.0`**
+(`git checkout v1.0`); every result below comes from that version's code and models.
 
 ## Results
 
@@ -108,9 +111,22 @@ in-course flying is learned.
 | the three course models alone, no transit controller | 13.3% [10, 18] | 1.73 | 1.61 |
 | **hybrid (final)** | **85.2%** [80, 89] | 2.77 | 0.86 |
 
-Multi-agent training with independent PPO (`ppo3d/train_multi.py`) was tested as an
-ablation: it raised the no-transit result to 31.2%, but inside the hybrid it scored
-80.9%, no better than the course models (p = 0.14).
+Every ablation row, on the same 256 episodes (paired against the final controller:
+episodes only the final controller won / episodes only the row won):
+
+| controller | all 3 rescued [95% CI] | final vs this |
+|---|---|---|
+| course models, no transit controller | 13.3% [10, 18] | 185 / 1 |
+| independent PPO run 1, no transit controller | 31.2% [26, 37] | 142 / 4 |
+| independent PPO run 2 (course policies frozen, learned transit policy) | 20.7% [16, 26] | 167 / 2 |
+| course models + escape legs (scattered model flies drones out of the aperture course) | 36.3% [31, 42] | 127 / 2 |
+| run 1 + escape legs | 56.2% [50, 62] | 82 / 8 |
+| course models + path follower, no channel hand-off | 71.1% [65, 76] | 42 / 6 |
+| run 1 + path follower + hand-off | 80.9% [76, 85] | 29 / 18 (p = 0.14) |
+| **course models + path follower + hand-off (final)** | **85.2%** [80, 89] | |
+
+Multi-agent training with independent PPO (`ppo3d/train_multi.py`) helps only while
+the transit legs are unsolved; inside the hybrid it is no better than the course models.
 
 ## Layout
 
@@ -135,14 +151,17 @@ ppo3d/                 simulator, environment, policy, PPO and tools
   evaluate_course_multi.py   noise-off evaluation of three drones in one course
   record_course_multi.py     GIF (and MP4 with ffmpeg) of one three-drone episode in one course
 models/                the three final single-course policies and the two three-drone
-                       policies, three_drone_<course>.pt (network + observation normaliser)
+                       policies, three_drone_<course>.pt (network + observation normaliser);
+                       ablation_ippo_run{1,2_transit}.pt: the combined-field ablation's
+                       independent-PPO policies
 configs/final_models.json   per result: model, evaluation settings, test seeds, recorded result
 reference/             recorded per-episode test results (single courses, three drones in one
-                       course, combined field)
+                       course, combined field and its ablation rows)
 SHA256SUMS             checksums of models/, reference/ and configs/
 scripts/reproduce.py   re-runs the final models and compares with reference/
 scripts/verify_checksums.py
 scripts/demo.py        flies one episode per course, then one three-drone episode, and narrates them
+scripts/make_figures.py   draws the result figures and prints the result tables from reference/
 tests/                 unit tests
 ```
 
@@ -173,7 +192,14 @@ python scripts/reproduce.py --quick          # 1 of 8 layout seeds per test set 
 python scripts/reproduce.py                  # full test sets, 3,136 episodes (~45-60 min, 8 processes)
 python scripts/reproduce.py --only multi_drone   # the combined-field result alone (~10 min)
 python scripts/reproduce.py --only three_drone_scattered_debris   # one three-drones-in-one-course result (~3 min)
+python scripts/reproduce.py --ablations      # the 7 combined-field ablation rows (~60 min)
+python scripts/make_figures.py               # figures/*.png + every results table above (seconds)
 ```
+
+`make_figures.py` reads only the recorded results in `reference/` and writes
+`figures/results_single_course.png`, `figures/results_three_drones_one_course.png` and
+`figures/results_combined_field.png`; the tables it prints are the ones in this README.
+`reproduce.py` is what shows those recorded results still come out of the models.
 
 `reproduce.py` re-runs each final result on its recorded test set and compares every
 episode with `reference/`: the verdict, and every recorded column (steps, start
@@ -298,10 +324,12 @@ python ppo3d/train_multi.py --out runs/multi_transit --route goal --freeze 0,1,2
     --steps 5000000 --eval-every 1000000
 ```
 
-Each saves `ippo_best_eval.pt`, picked by a held-out check on seeds 300-307. Evaluate one
-with `python ppo3d/evaluate_multi.py --ippo runs/multi_ippo/ippo_best_eval.pt ...` (same
-options as above; the reported run-1 checkpoint is from 2M drone-steps). These
-checkpoints are not shipped, and retraining will not reproduce them bit-for-bit.
+Each saves `ippo_best_eval.pt`, picked by a held-out check on seeds 300-307. The ones in
+the ablation are shipped, network and normaliser only: `models/ablation_ippo_run1.pt`
+(run 1 at 2M drone-steps) and `models/ablation_ippo_run2_transit.pt` (run 2 at 5M).
+Evaluate one with `python ppo3d/evaluate_multi.py --ippo models/ablation_ippo_run1.pt ...`
+(same options as above); `configs/final_models.json` (`ablations`) has the exact options
+of every row. Retraining will not reproduce these checkpoints bit-for-bit.
 
 ### Three drones in one course (training)
 

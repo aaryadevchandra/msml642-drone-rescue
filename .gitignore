@@ -9,3 +9,5 @@ ppo3d/runs/
 ppo3d/videos/
 eval_results.csv
 /*.csv
+# written by scripts/make_figures.py
+figures/

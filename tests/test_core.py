@@ -19,7 +19,9 @@ from geodesic import GeodesicField               # noqa: E402
 from drone_env import RescueDroneEnv             # noqa: E402
 
 with open(os.path.join(ROOT, "configs", "final_models.json")) as _f:
-    CFG = json.load(_f)["models"]
+    _ALL = json.load(_f)
+CFG = _ALL["models"]
+ALL_RESULTS = {**CFG, **_ALL.get("ablations", {})}     # final results + ablation rows
 
 
 class TestScenes(unittest.TestCase):
@@ -130,8 +132,19 @@ class TestModels(unittest.TestCase):
             self.assertTrue(torch.isfinite(a).all())
             env.close()
 
+    def test_ablation_checkpoints_load(self):
+        import torch
+        from policy import ActorCritic
+        from drone_env import MAP_CH, MAP_N
+        for fn, n in (("ablation_ippo_run1.pt", 3), ("ablation_ippo_run2_transit.pt", 4)):
+            ck = torch.load(os.path.join(ROOT, "models", fn), map_location="cpu", weights_only=False)
+            self.assertEqual(len(ck["nets"]), n, fn)
+            net = ActorCritic(128 + MAP_CH * MAP_N * MAP_N, 3, map_shape=(MAP_CH, MAP_N, MAP_N))
+            for sd in ck["nets"]:
+                net.load_state_dict(sd)
+
     def test_config_points_at_shipped_files(self):
-        for name, c in CFG.items():
+        for name, c in ALL_RESULTS.items():
             self.assertTrue(os.path.exists(os.path.join(ROOT, c["model"])), name)
             self.assertTrue(os.path.exists(os.path.join(ROOT, c["evaluator"])), name)
             for r in c["reference"]:
@@ -139,7 +152,7 @@ class TestModels(unittest.TestCase):
 
     def test_reference_results_match_reported_numbers(self):
         import csv
-        for name, c in CFG.items():
+        for name, c in ALL_RESULTS.items():
             rows = []
             for p in c["reference"]:
                 with open(os.path.join(ROOT, p), newline="") as f:

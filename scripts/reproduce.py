@@ -8,6 +8,7 @@ course (three_drone_*), and the three-drone combined field (multi_drone).
     python scripts/reproduce.py --only narrow_channel
     python scripts/reproduce.py --only multi_drone
     python scripts/reproduce.py --only three_drone_scattered_debris
+    python scripts/reproduce.py --ablations        # the combined-field ablation rows instead
 
 For every episode (keyed by seed, layout, rep) it compares the verdict (success /
 crash / timeout; with three drones success / timeout / all_crashed) exactly, every
@@ -96,6 +97,8 @@ def compare(ref, new, tol):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default=None, help="one result name from configs/final_models.json")
+    ap.add_argument("--ablations", action="store_true",
+                    help="re-run the combined-field ablation rows instead of the final results")
     ap.add_argument("--quick", action="store_true", help="first worker seed of each seed base only")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--tol", type=float, default=1e-3,
@@ -104,8 +107,12 @@ def main():
     ap.add_argument("--keep", default=None, help="directory to keep the re-run CSVs in")
     args = ap.parse_args()
 
-    cfg = json.load(open(os.path.join(ROOT, "configs", "final_models.json")))["models"]
-    names = [args.only] if args.only else list(cfg)
+    allcfg = json.load(open(os.path.join(ROOT, "configs", "final_models.json")))
+    cfg = {**allcfg["models"], **allcfg.get("ablations", {})}
+    if args.only:
+        names = [args.only]
+    else:
+        names = list(allcfg["ablations"] if args.ablations else allcfg["models"])
     out_dir = args.keep or tempfile.mkdtemp(prefix="reproduce_")
     os.makedirs(out_dir, exist_ok=True)
     all_ok = True

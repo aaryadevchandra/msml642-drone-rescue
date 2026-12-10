@@ -1,5 +1,5 @@
 {
-  "_about": "The final results, how each is evaluated, and the recorded result of that evaluation. Single-course seed bases: training used worker seeds 0-7; the in-training held-out check (checkpoint selection) used 300-307; the test sets below share no layout with either. Combined field (multi_drone): design choices were made on seeds 300-307 and one check on 400-407; 500-507 is the fresh test set. Paths are relative to the repository root. Three drones in one course (three_drone_*): training's held-out check and every choice used seeds 300-307; 500-507 is the test set.",
+  "_about": "The final results, how each is evaluated, and the recorded result of that evaluation. Single-course seed bases: training used worker seeds 0-7; the in-training held-out check (checkpoint selection) used 300-307; the test sets below share no layout with either. Combined field (multi_drone): design choices were made on seeds 300-307 and one check on 400-407; 500-507 is the fresh test set. Paths are relative to the repository root. Three drones in one course (three_drone_*): training's held-out check and every choice used seeds 300-307; 500-507 is the test set. ablations: the combined-field ablation (each row on the same 256 test episodes); run with scripts/reproduce.py --ablations.",
   "models": {
     "scattered_debris": {
       "model": "models/scattered_debris.pt",
@@ -115,10 +115,10 @@
       }
     },
     "three_drone_scattered_debris": {
-      "_about": "Three drones, three targets in one scattered_debris course. One shared policy for all three drones, trained further with independent ppo (parameter sharing) from the single-course model. Safety filter k 6 on every drone.",
-      "model": "models/three_drone_scattered_debris.pt",
-      "sensor": "v3",
       "evaluator": "ppo3d/evaluate_course_multi.py",
+      "model": "models/three_drone_scattered_debris.pt",
+      "about": "Three drones, three targets in one scattered_debris course. One shared policy for all three drones, trained further with independent ppo (parameter sharing) from the single-course model. Safety filter k 6 on every drone.",
+      "sensor": "v3",
       "evaluate_args": [
         "--course",
         "scattered_debris",
@@ -137,16 +137,16 @@
       ],
       "expected": {
         "n": 256,
-        "success": 0.9531,
-        "timeout": 0.043,
-        "all_crashed": 0.0039
+        "success": 0.953125,
+        "timeout": 0.042969,
+        "all_crashed": 0.003906
       }
     },
     "three_drone_scattered_debris_base": {
-      "_about": "Three drones, three targets in one scattered_debris course. The single-course model flying all three drones, no extra training (the baseline). Safety filter k 6 on every drone.",
-      "model": "models/scattered_debris.pt",
-      "sensor": "v3",
       "evaluator": "ppo3d/evaluate_course_multi.py",
+      "model": "models/scattered_debris.pt",
+      "about": "Three drones, three targets in one scattered_debris course. The single-course model flying all three drones, no extra training (the baseline). Safety filter k 6 on every drone.",
+      "sensor": "v3",
       "evaluate_args": [
         "--course",
         "scattered_debris",
@@ -165,16 +165,16 @@
       ],
       "expected": {
         "n": 256,
-        "success": 0.918,
-        "timeout": 0.0664,
-        "all_crashed": 0.0156
+        "success": 0.917969,
+        "timeout": 0.066406,
+        "all_crashed": 0.015625
       }
     },
     "three_drone_aperture_field": {
-      "_about": "Three drones, three targets in one aperture_field course. One shared policy for all three drones, trained further with independent ppo (parameter sharing) from the single-course model. Safety filter k 6 on every drone.",
-      "model": "models/three_drone_aperture_field.pt",
-      "sensor": "v3",
       "evaluator": "ppo3d/evaluate_course_multi.py",
+      "model": "models/three_drone_aperture_field.pt",
+      "about": "Three drones, three targets in one aperture_field course. One shared policy for all three drones, trained further with independent ppo (parameter sharing) from the single-course model. Safety filter k 6 on every drone.",
+      "sensor": "v3",
       "evaluate_args": [
         "--course",
         "aperture_field",
@@ -193,16 +193,16 @@
       ],
       "expected": {
         "n": 256,
-        "success": 0.9688,
-        "timeout": 0.0156,
-        "all_crashed": 0.0156
+        "success": 0.96875,
+        "timeout": 0.015625,
+        "all_crashed": 0.015625
       }
     },
     "three_drone_aperture_field_base": {
-      "_about": "Three drones, three targets in one aperture_field course. The single-course model flying all three drones, no extra training (the baseline). Safety filter k 6 on every drone.",
-      "model": "models/aperture_field.pt",
-      "sensor": "v3",
       "evaluator": "ppo3d/evaluate_course_multi.py",
+      "model": "models/aperture_field.pt",
+      "about": "Three drones, three targets in one aperture_field course. The single-course model flying all three drones, no extra training (the baseline). Safety filter k 6 on every drone.",
+      "sensor": "v3",
       "evaluate_args": [
         "--course",
         "aperture_field",
@@ -221,16 +221,16 @@
       ],
       "expected": {
         "n": 256,
-        "success": 0.9531,
-        "timeout": 0.0234,
-        "all_crashed": 0.0234
+        "success": 0.953125,
+        "timeout": 0.023438,
+        "all_crashed": 0.023438
       }
     },
     "three_drone_narrow_channel": {
-      "_about": "Three drones, three targets in one narrow_channel tunnel, in single file; each drone stays with the first target it reaches and leaves the lane. The single-course model, no extra training. Safety filter k 6 on every drone.",
-      "model": "models/narrow_channel.pt",
-      "sensor": "v2",
       "evaluator": "ppo3d/evaluate_course_multi.py",
+      "model": "models/narrow_channel.pt",
+      "about": "Three drones, three targets in one narrow_channel tunnel, in single file; each drone stays with the first target it reaches and leaves the lane. The single-course model, no extra training. Safety filter k 6 on every drone.",
+      "sensor": "v2",
       "evaluate_args": [
         "--course",
         "narrow_channel",
@@ -253,6 +253,236 @@
         "timeout": 0.0,
         "all_crashed": 0.0,
         "stranded": 0.0
+      }
+    }
+  },
+  "ablations": {
+    "ablation_no_transit": {
+      "evaluator": "ppo3d/evaluate_multi.py",
+      "model": "models/",
+      "about": "Combined-field ablation. The three single-course models alone, each flying the drones in its own course; no transit controller.",
+      "evaluate_args": [
+        "--models",
+        "models",
+        "--shield",
+        "6,6,6",
+        "--pool",
+        "8",
+        "--reps",
+        "4"
+      ],
+      "seed_bases": [
+        500
+      ],
+      "reference": [
+        "reference/ablation_no_transit_s500.csv"
+      ],
+      "expected": {
+        "n": 256,
+        "success": 0.132812,
+        "timeout": 0.78125,
+        "all_crashed": 0.085938
+      }
+    },
+    "ablation_ippo_run1_no_transit": {
+      "evaluator": "ppo3d/evaluate_multi.py",
+      "model": "models/ablation_ippo_run1.pt",
+      "about": "Combined-field ablation. The three course policies after independent PPO in the combined field (run 1, 2M drone-steps); no transit controller.",
+      "evaluate_args": [
+        "--models",
+        "models",
+        "--shield",
+        "6,6,6",
+        "--pool",
+        "8",
+        "--reps",
+        "4",
+        "--ippo",
+        "models/ablation_ippo_run1.pt"
+      ],
+      "seed_bases": [
+        500
+      ],
+      "reference": [
+        "reference/ablation_ippo_run1_no_transit_s500.csv"
+      ],
+      "expected": {
+        "n": 256,
+        "success": 0.3125,
+        "timeout": 0.628906,
+        "all_crashed": 0.058594
+      }
+    },
+    "ablation_ippo_run2_learned_transit": {
+      "evaluator": "ppo3d/evaluate_multi.py",
+      "model": "models/ablation_ippo_run2_transit.pt",
+      "about": "Combined-field ablation. Course policies frozen, a fourth learned transit policy (run 2) flies every leg toward another course.",
+      "evaluate_args": [
+        "--models",
+        "models",
+        "--shield",
+        "6,6,6",
+        "--pool",
+        "8",
+        "--reps",
+        "4",
+        "--route",
+        "goal",
+        "--ippo",
+        "models/ablation_ippo_run2_transit.pt"
+      ],
+      "seed_bases": [
+        500
+      ],
+      "reference": [
+        "reference/ablation_ippo_run2_learned_transit_s500.csv"
+      ],
+      "expected": {
+        "n": 256,
+        "success": 0.207031,
+        "timeout": 0.726562,
+        "all_crashed": 0.066406
+      }
+    },
+    "ablation_escape": {
+      "evaluator": "ppo3d/evaluate_multi.py",
+      "model": "models/",
+      "about": "Combined-field ablation. Single-course models; legs leaving the aperture course flown by the scattered_debris model toward a path point 1.5 m ahead.",
+      "evaluate_args": [
+        "--models",
+        "models",
+        "--shield",
+        "6,6,6",
+        "--pool",
+        "8",
+        "--reps",
+        "4",
+        "--subgoals",
+        "carrot",
+        "--route",
+        "escape",
+        "--transit",
+        "models/scattered_debris.pt"
+      ],
+      "seed_bases": [
+        500
+      ],
+      "reference": [
+        "reference/ablation_escape_s500.csv"
+      ],
+      "expected": {
+        "n": 256,
+        "success": 0.363281,
+        "timeout": 0.515625,
+        "all_crashed": 0.121094
+      }
+    },
+    "ablation_ippo_run1_escape": {
+      "evaluator": "ppo3d/evaluate_multi.py",
+      "model": "models/ablation_ippo_run1.pt",
+      "about": "Combined-field ablation. Run-1 policies with the same escape legs.",
+      "evaluate_args": [
+        "--models",
+        "models",
+        "--shield",
+        "6,6,6",
+        "--pool",
+        "8",
+        "--reps",
+        "4",
+        "--subgoals",
+        "carrot",
+        "--route",
+        "escape",
+        "--transit",
+        "models/scattered_debris.pt",
+        "--ippo",
+        "models/ablation_ippo_run1.pt"
+      ],
+      "seed_bases": [
+        500
+      ],
+      "reference": [
+        "reference/ablation_ippo_run1_escape_s500.csv"
+      ],
+      "expected": {
+        "n": 256,
+        "success": 0.5625,
+        "timeout": 0.324219,
+        "all_crashed": 0.113281
+      }
+    },
+    "ablation_path_follower_no_handoff": {
+      "evaluator": "ppo3d/evaluate_multi.py",
+      "model": "models/",
+      "about": "Combined-field ablation. Single-course models plus the scripted path follower on every leg between courses, without the channel hand-off.",
+      "evaluate_args": [
+        "--models",
+        "models",
+        "--shield",
+        "6,6,6",
+        "--pool",
+        "8",
+        "--reps",
+        "4",
+        "--subgoals",
+        "carrot",
+        "--route",
+        "goal",
+        "--transit",
+        "scripted"
+      ],
+      "seed_bases": [
+        500
+      ],
+      "reference": [
+        "reference/ablation_path_follower_no_handoff_s500.csv"
+      ],
+      "expected": {
+        "n": 256,
+        "success": 0.710938,
+        "timeout": 0.078125,
+        "all_crashed": 0.210938
+      }
+    },
+    "ablation_ippo_run1_hybrid": {
+      "evaluator": "ppo3d/evaluate_multi.py",
+      "model": "models/ablation_ippo_run1.pt",
+      "about": "Combined-field ablation. The final hybrid controller with the run-1 policies instead of the single-course models.",
+      "evaluate_args": [
+        "--models",
+        "models",
+        "--shield",
+        "6,6,6",
+        "--pool",
+        "8",
+        "--reps",
+        "4",
+        "--subgoals",
+        "carrot",
+        "--route",
+        "goal",
+        "--transit",
+        "scripted",
+        "--handoff",
+        "2",
+        "--settle",
+        "24",
+        "--reset-map",
+        "--ippo",
+        "models/ablation_ippo_run1.pt"
+      ],
+      "seed_bases": [
+        500
+      ],
+      "reference": [
+        "reference/ablation_ippo_run1_hybrid_s500.csv"
+      ],
+      "expected": {
+        "n": 256,
+        "success": 0.808594,
+        "timeout": 0.132812,
+        "all_crashed": 0.058594
       }
     }
   }
