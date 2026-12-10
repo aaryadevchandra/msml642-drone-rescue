@@ -198,6 +198,7 @@ class MultiDroneEnv:
     N_DRONES = 3
     MAX_STEPS = 2400            # 50 s; one course alone allows 800 (1200 in the channel)
     MIN_SEP = 1.0               # spawn spacing between drones
+    _half_x = HALF_X            # out-of-bounds line in x (a single course overrides it)
 
     def __init__(self, pool_size=8, seed=0, cell=0.18, shield=(0.0, 6.0, 0.0),
                  shield_dmin=0.25, gui=False, subgoals=False):
@@ -524,7 +525,7 @@ class MultiDroneEnv:
             self.hits[k] += int(touching)
             self.drone_hits[k] += int(any(c[2] in self._ids for c in contacts))
             tilted = R[2, 2] < math.cos(a.MAX_TILT)
-            oob = (abs(pos[0]) > HALF_X + 0.5 or abs(pos[1]) > scenes.ARENA_XY + 0.5
+            oob = (abs(pos[0]) > self._half_x + 0.5 or abs(pos[1]) > scenes.ARENA_XY + 0.5
                    or pos[2] < 0.05 or pos[2] > scenes.ARENA_Z + 0.5)
             crashed = self.hits[k] >= a.HIT_BUDGET or tilted or oob
 

@@ -1,6 +1,6 @@
 """
-Fast checks of the environment, the geodesic field, the safety filter, the
-three-drone combined field and the shipped models. Run from the repository root:
+Fast checks of the environment, the geodesic field, the safety filter, three
+drones in one course, the three-drone combined field and the shipped models. Run from the repository root:
 
     python -m unittest discover -s tests -v
 """
@@ -193,6 +193,44 @@ class TestMultiDrone(unittest.TestCase):
         self.assertFalse(done)
         self.assertEqual(len(rew), 3)
         self.assertTrue(all(self.env.active))
+
+
+class TestThreeDronesOneCourse(unittest.TestCase):
+    def test_targets_and_drones_are_spread_out(self):
+        from course_multi_env import CourseMultiEnv
+        env = CourseMultiEnv("scattered_debris", pool_size=1, seed=3)
+        env.rng = np.random.default_rng([3, 7, 0, 0])
+        obs = env.reset(idx=0)
+        T = env.targets
+        D = [a._state()[0] for a in env.agents]
+        for i in range(3):
+            for j in range(i + 1, 3):
+                self.assertGreaterEqual(np.linalg.norm(T[i] - T[j]), env.TARGET_SEP - 1e-6)
+                self.assertGreaterEqual(np.linalg.norm(D[i] - D[j]), env.MIN_SEP - 1e-6)
+        self.assertEqual([len(o) for o in obs], [1664] * 3)
+        # the fixed allocation sends the three drones to three different targets
+        self.assertEqual(sorted(a.goal for a in env.agents), [0, 1, 2])
+        env.close()
+
+    def test_channel_drones_fly_in_file_and_leave_after_a_rescue(self):
+        from course_multi_env import CourseMultiEnv
+        env = CourseMultiEnv("narrow_channel", pool_size=1, seed=3)
+        env.rng = np.random.default_rng([3, 7, 0, 0])
+        env.reset(idx=0)
+        g = env.gfs[0]                          # path distance to the dead-end target
+        d_drone = [g.distance(a._state()[0]) for a in env.agents]
+        d_goal = [g.distance(env.targets[a.goal]) for a in env.agents]
+        # drone 0 leads; the lead takes the target nearest the entrance, so no drone passes another
+        self.assertEqual(d_drone, sorted(d_drone))
+        self.assertEqual(d_goal, sorted(d_goal, reverse=True))
+        j = env.agents[0].goal                  # pretend the lead rescued its target
+        env.remaining[j] = False
+        env.agents[0].rescues = 1
+        env._assign()
+        env._land_idle(False, dict(outcome=None, active=list(env.active)), None)
+        self.assertEqual(env.active, [False, True, True])
+        self.assertEqual(env.outcome[0], "done")
+        env.close()
 
 
 if __name__ == "__main__":

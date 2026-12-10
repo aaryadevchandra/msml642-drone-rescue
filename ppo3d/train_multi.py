@@ -63,12 +63,16 @@ def main():
     ap.add_argument("--route", default="region", choices=["region", "goal"],
                     help="goal: a 4th policy (transit, warm-started from scattered) flies every "
                          "leg toward a target in another region")
+    ap.add_argument("--course", default="", choices=["", "scattered_debris", "aperture_field", "narrow_channel"],
+                    help="three drones and three targets in ONE course (course_multi_env.py), "
+                         "flown by one shared policy warm-started from that course's model in models/")
     ap.add_argument("--freeze", default="",
                     help="comma list of policy indices never updated (0 ap, 1 sc, 2 ch, 3 transit)")
     args = ap.parse_args()
-    NP = 4 if args.route == "goal" else 3
+    NP = 1 if args.course else (4 if args.route == "goal" else 3)
     frozen = {int(x) for x in args.freeze.split(",") if x != ""}
-    names = (NAMES + ["transit"])[:NP]
+    names = [args.course] if args.course else (NAMES + ["transit"])[:NP]
+    finals = [args.course + ".pt"] if args.course else FINAL
 
     import torch
     from ppo import PPO, _save
@@ -101,9 +105,9 @@ def main():
         # written; the channel policy (sensor v2) is converted to v3 with
         # zero-weight path-direction inputs (exact same actions), as warm_start_v3.py.
         from warm_start_v3 import convert
-        for r, fn in enumerate(FINAL):
+        for r, fn in enumerate(finals):
             src = os.path.join(MODELS, fn)
-            dst = os.path.join(args.out, f"start_{NAMES[r]}.pt")
+            dst = os.path.join(args.out, f"start_{names[r]}.pt")
             ck = torch.load(src, map_location="cpu", weights_only=False)
             if ck.get("sensor") == "v2":
                 convert(src, dst)
@@ -122,17 +126,19 @@ def main():
         d = {"nets": [a.net.state_dict() for a in agents],
              "opts": [a.opt.state_dict() for a in agents],
              "norms": [n.state_dict() for n in norms], "step": step, "sensor": "v3",
-             "regions": names, "shield": shield, "route": args.route, "frozen": sorted(frozen)}
+             "regions": names, "shield": shield, "route": args.route, "frozen": sorted(frozen),
+             "course": args.course}
         d.update(extra or {})
         return d
 
-    specs = [dict(pool_size=args.pool, seed=args.seed * 1000 + i, shield=shield, route=args.route)
+    specs = [dict(pool_size=args.pool, seed=args.seed * 1000 + i, shield=shield, route=args.route,
+                  course=args.course)
              for i in range(args.envs)]
     venv = MultiVecEnv(specs)
     eval_venv = None
     if args.eval_every > 0:
         eval_venv = MultiVecEnv([dict(pool_size=args.eval_eps // 2, seed=300 + i, shield=shield,
-                                      route=args.route)
+                                      route=args.route, course=args.course)
                                  for i in range(args.envs)])
 
     mode = "a" if args.resume else "w"

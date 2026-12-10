@@ -24,7 +24,9 @@ def _observe_all(env, route="region"):
     pol = np.zeros(n, np.int64)
     act = np.array(env.active, bool)
     for k in range(n):
-        if act[k]:
+        if act[k] and getattr(env, "single", False):     # one course, one shared policy
+            obs[k] = env.observe(k, "v3")
+        elif act[k]:
             r = env.region(k)
             obs[k] = env.observe(k, "v3", region=r)
             pol[k] = 3 if (route == "goal" and region_of(env.agents[k].target[0]) != r) else r
@@ -36,7 +38,12 @@ def _worker(remote, parent, spec):
     from multi_env import MultiDroneEnv
     spec = dict(spec)
     route = spec.pop("route", "region")
-    env = MultiDroneEnv(**spec)
+    if spec.get("course"):       # three drones in ONE course (course_multi_env.py)
+        from course_multi_env import CourseMultiEnv
+        env = CourseMultiEnv(**spec)
+    else:
+        spec.pop("course", None)
+        env = MultiDroneEnv(**spec)
     ev = {"k": 0, "n": 0}
     try:
         while True:

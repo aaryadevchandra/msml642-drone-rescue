@@ -1,5 +1,5 @@
 {
-  "_about": "The final results, how each is evaluated, and the recorded result of that evaluation. Single-course seed bases: training used worker seeds 0-7; the in-training held-out check (checkpoint selection) used 300-307; the test sets below share no layout with either. Combined field (multi_drone): design choices were made on seeds 300-307 and one check on 400-407; 500-507 is the fresh test set. Paths are relative to the repository root.",
+  "_about": "The final results, how each is evaluated, and the recorded result of that evaluation. Single-course seed bases: training used worker seeds 0-7; the in-training held-out check (checkpoint selection) used 300-307; the test sets below share no layout with either. Combined field (multi_drone): design choices were made on seeds 300-307 and one check on 400-407; 500-507 is the fresh test set. Paths are relative to the repository root. Three drones in one course (three_drone_*): training's held-out check and every choice used seeds 300-307; 500-507 is the test set.",
   "models": {
     "scattered_debris": {
       "model": "models/scattered_debris.pt",
@@ -112,6 +112,147 @@
         "success": 0.8516,
         "timeout": 0.082,
         "all_crashed": 0.0664
+      }
+    },
+    "three_drone_scattered_debris": {
+      "_about": "Three drones, three targets in one scattered_debris course. One shared policy for all three drones, trained further with independent ppo (parameter sharing) from the single-course model. Safety filter k 6 on every drone.",
+      "model": "models/three_drone_scattered_debris.pt",
+      "sensor": "v3",
+      "evaluator": "ppo3d/evaluate_course_multi.py",
+      "evaluate_args": [
+        "--course",
+        "scattered_debris",
+        "--shield",
+        "6",
+        "--pool",
+        "8",
+        "--reps",
+        "4"
+      ],
+      "seed_bases": [
+        500
+      ],
+      "reference": [
+        "reference/three_drone_scattered_debris_s500.csv"
+      ],
+      "expected": {
+        "n": 256,
+        "success": 0.9531,
+        "timeout": 0.043,
+        "all_crashed": 0.0039
+      }
+    },
+    "three_drone_scattered_debris_base": {
+      "_about": "Three drones, three targets in one scattered_debris course. The single-course model flying all three drones, no extra training (the baseline). Safety filter k 6 on every drone.",
+      "model": "models/scattered_debris.pt",
+      "sensor": "v3",
+      "evaluator": "ppo3d/evaluate_course_multi.py",
+      "evaluate_args": [
+        "--course",
+        "scattered_debris",
+        "--shield",
+        "6",
+        "--pool",
+        "8",
+        "--reps",
+        "4"
+      ],
+      "seed_bases": [
+        500
+      ],
+      "reference": [
+        "reference/three_drone_scattered_debris_base_s500.csv"
+      ],
+      "expected": {
+        "n": 256,
+        "success": 0.918,
+        "timeout": 0.0664,
+        "all_crashed": 0.0156
+      }
+    },
+    "three_drone_aperture_field": {
+      "_about": "Three drones, three targets in one aperture_field course. One shared policy for all three drones, trained further with independent ppo (parameter sharing) from the single-course model. Safety filter k 6 on every drone.",
+      "model": "models/three_drone_aperture_field.pt",
+      "sensor": "v3",
+      "evaluator": "ppo3d/evaluate_course_multi.py",
+      "evaluate_args": [
+        "--course",
+        "aperture_field",
+        "--shield",
+        "6",
+        "--pool",
+        "8",
+        "--reps",
+        "4"
+      ],
+      "seed_bases": [
+        500
+      ],
+      "reference": [
+        "reference/three_drone_aperture_field_s500.csv"
+      ],
+      "expected": {
+        "n": 256,
+        "success": 0.9688,
+        "timeout": 0.0156,
+        "all_crashed": 0.0156
+      }
+    },
+    "three_drone_aperture_field_base": {
+      "_about": "Three drones, three targets in one aperture_field course. The single-course model flying all three drones, no extra training (the baseline). Safety filter k 6 on every drone.",
+      "model": "models/aperture_field.pt",
+      "sensor": "v3",
+      "evaluator": "ppo3d/evaluate_course_multi.py",
+      "evaluate_args": [
+        "--course",
+        "aperture_field",
+        "--shield",
+        "6",
+        "--pool",
+        "8",
+        "--reps",
+        "4"
+      ],
+      "seed_bases": [
+        500
+      ],
+      "reference": [
+        "reference/three_drone_aperture_field_base_s500.csv"
+      ],
+      "expected": {
+        "n": 256,
+        "success": 0.9531,
+        "timeout": 0.0234,
+        "all_crashed": 0.0234
+      }
+    },
+    "three_drone_narrow_channel": {
+      "_about": "Three drones, three targets in one narrow_channel tunnel, in single file; each drone stays with the first target it reaches and leaves the lane. The single-course model, no extra training. Safety filter k 6 on every drone.",
+      "model": "models/narrow_channel.pt",
+      "sensor": "v2",
+      "evaluator": "ppo3d/evaluate_course_multi.py",
+      "evaluate_args": [
+        "--course",
+        "narrow_channel",
+        "--shield",
+        "6",
+        "--pool",
+        "8",
+        "--reps",
+        "4"
+      ],
+      "seed_bases": [
+        500
+      ],
+      "reference": [
+        "reference/three_drone_narrow_channel_s500.csv"
+      ],
+      "expected": {
+        "n": 256,
+        "success": 1.0,
+        "timeout": 0.0,
+        "all_crashed": 0.0,
+        "stranded": 0.0
       }
     }
   }

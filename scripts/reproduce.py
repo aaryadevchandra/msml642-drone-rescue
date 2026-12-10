@@ -1,15 +1,16 @@
 """
 Re-run the final results on their recorded test sets and compare every episode
-with the recorded result: the three single-course models, and the three-drone
-combined field (multi_drone).
+with the recorded result: the three single-course models, three drones in one
+course (three_drone_*), and the three-drone combined field (multi_drone).
 
     python scripts/reproduce.py                    # everything, full test sets
     python scripts/reproduce.py --quick            # 1 of 8 worker seeds per seed base
     python scripts/reproduce.py --only narrow_channel
     python scripts/reproduce.py --only multi_drone
+    python scripts/reproduce.py --only three_drone_scattered_debris
 
 For every episode (keyed by seed, layout, rep) it compares the verdict (success /
-crash / timeout; for multi_drone success / timeout / all_crashed) exactly, every
+crash / timeout; with three drones success / timeout / all_crashed) exactly, every
 numeric column (steps, start distance, closest approach, targets rescued, ...)
 within --tol, and every text column (rescue order, rescue steps) exactly, and
 prints the largest difference per column. It also recomputes each result's outcome
@@ -114,9 +115,12 @@ def main():
         ref_all, new_all = [], []
         for base, ref_path in zip(c["seed_bases"], c["reference"]):
             out = os.path.join(out_dir, f"{name}_s{base}.csv")
-            multi = c["evaluator"].endswith("evaluate_multi.py")
+            ev = os.path.basename(c["evaluator"])
+            multi = ev in ("evaluate_multi.py", "evaluate_course_multi.py")
             cmd = [sys.executable, os.path.join(ROOT, c["evaluator"])]
-            if not multi:
+            if ev == "evaluate_course_multi.py":
+                cmd += ["--ck", os.path.join(ROOT, c["model"])]
+            elif not multi:
                 cmd.append(os.path.join(ROOT, c["model"]))
             cmd += [*c["evaluate_args"], "--seed-base", str(base),
                     "--workers", str(args.workers), "--out", out]

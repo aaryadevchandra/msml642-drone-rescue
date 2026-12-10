@@ -14,9 +14,10 @@ The simulator is written directly on PyBullet: a 0.5 kg quadrotor driven by four
 rotor forces, a cascaded velocity -> attitude controller (the policy commands a
 3-D velocity, at most 1.8 m/s), 48 Hz control, 240 Hz physics.
 
-Phase 3 puts the three courses side by side in one field with **three drones and
-three targets** (one per course); any drone may rescue any target, and an episode
-succeeds only when all three are rescued.
+With three drones, two set-ups: **three drones and three targets in one course**,
+flown by one shared policy, and (Phase 3) the three courses side by side in one
+field, one target per course. In both, any drone may rescue any target, and an
+episode succeeds only when all three are rescued.
 
 ## Results
 
@@ -45,6 +46,40 @@ policy never trained with it. Without it the same policy scores 75.1% [71, 79]
 
 The reward's progress term pays the decrease in path distance each step
 (`10 (d_prev - d_now)`); it is not potential-based shaping.
+
+### Three drones in one course
+
+Three drones and three targets in the same course at full difficulty. The targets are
+drawn from the course's usual target area, at least 2 m apart; the drones are dropped in
+its start area, at least 1 m apart and at least 2 m from every target. Any drone may
+rescue any target. A fixed rule, not learned, assigns drones to targets: as many
+different targets as possible, then the least total path length, re-solved after every
+rescue and every crash. Each drone senses only with its own rays (which hit the other
+drones) and gets the path inputs for its own target; there is no communication. A
+crashed drone is removed and the others carry on. Success: all three targets rescued
+within 1600 steps (33 s). The safety filter is on for every drone.
+
+One policy flies all three drones: the course's model above, trained further with
+independent PPO with parameter sharing (`ppo3d/train_multi.py --course`, learning
+rate 3e-5, checkpoint chosen by a held-out check on seeds 300-307).
+
+| course (fresh layouts, seed bases 500-507, 256 episodes) | policy | all 3 rescued [95% CI] | drones crashed (of 3) |
+|---|---|---|---|
+| scattered_debris | course model, no extra training | 91.8% [88, 95] | 0.37 |
+| scattered_debris | **trained with three drones** (0.25M drone-steps) | **95.3%** [92, 97] | 0.23 |
+| aperture_field | course model, no extra training | 95.3% [92, 97] | 0.44 |
+| aperture_field | **trained with three drones** (1.0M drone-steps) | **96.9%** [94, 98] | 0.41 |
+
+Paired on the same episodes, neither gain is significant (14 vs 5 episodes, p = 0.064;
+9 vs 5, p = 0.42): the single-course models already handle three drones.
+
+narrow_channel is a single one-lane tunnel, so it has its own rules: the three targets
+lie on the tunnel's centre line (one at the dead end), the drones start in single file
+at the entrance, and each drone stays with the first target it reaches and is removed
+from the lane; the front drone takes the target nearest the entrance, so no drone has
+to pass another. The course model alone, with no extra training, rescues all three in
+256 of 256 episodes (100% [99, 100]) with no crashes and no contact between drones. This
+shows the drones sharing a tight space; it is not a learning result.
 
 ### Three drones in the combined field (Phase 3)
 
@@ -95,10 +130,15 @@ ppo3d/                 simulator, environment, policy, PPO and tools
   multi_env.py         the combined field: three courses, three drones, three targets
   evaluate_multi.py    noise-off evaluation in the combined field, incl. the hybrid controller
   train_multi.py       independent PPO in the combined field (the Phase 3 ablation)
-  multi_vecenv.py      one process per combined-field environment, for train_multi.py
-models/                the three final policies (network + observation normaliser)
+  multi_vecenv.py      one process per three-drone environment, for train_multi.py
+  course_multi_env.py  three drones, three targets in ONE course
+  evaluate_course_multi.py   noise-off evaluation of three drones in one course
+  record_course_multi.py     GIF (and MP4 with ffmpeg) of one three-drone episode in one course
+models/                the three final single-course policies and the two three-drone
+                       policies, three_drone_<course>.pt (network + observation normaliser)
 configs/final_models.json   per result: model, evaluation settings, test seeds, recorded result
-reference/             recorded per-episode test results (three courses + combined field)
+reference/             recorded per-episode test results (single courses, three drones in one
+                       course, combined field)
 SHA256SUMS             checksums of models/, reference/ and configs/
 scripts/reproduce.py   re-runs the final models and compares with reference/
 scripts/verify_checksums.py
@@ -130,8 +170,9 @@ python -m unittest discover -s tests -v      # ~10 s
 python scripts/verify_checksums.py           # models and reference data are intact
 python scripts/demo.py                       # one narrated episode per course + one three-drone episode (~1 min)
 python scripts/reproduce.py --quick          # 1 of 8 layout seeds per test set (~5 min)
-python scripts/reproduce.py                  # full test sets, 1,856 episodes (~30-45 min, 8 processes)
-python scripts/reproduce.py --only multi_drone   # the three-drone result alone (~10 min)
+python scripts/reproduce.py                  # full test sets, 3,136 episodes (~45-60 min, 8 processes)
+python scripts/reproduce.py --only multi_drone   # the combined-field result alone (~10 min)
+python scripts/reproduce.py --only three_drone_scattered_debris   # one three-drones-in-one-course result (~3 min)
 ```
 
 `reproduce.py` re-runs each final result on its recorded test set and compares every
@@ -158,6 +199,18 @@ python ppo3d/evaluate_multi.py --shield 6,6,6 --seed-base 500 --pool 8 --reps 4 
 ```
 
 Leave out the options from `--subgoals` on for the three course models alone (13.3%).
+Three drones in one course:
+
+```
+python ppo3d/evaluate_course_multi.py --course scattered_debris --ck models/three_drone_scattered_debris.pt --seed-base 500 --out t500.csv
+python ppo3d/evaluate_course_multi.py --course scattered_debris --ck models/scattered_debris.pt --seed-base 500 --out b500.csv
+python ppo3d/evaluate_course_multi.py --compare t500.csv b500.csv     # paired sign test
+```
+
+(`--course aperture_field` likewise; `--course narrow_channel --ck models/narrow_channel.pt`
+for the tunnel). Record one episode with `python ppo3d/record_course_multi.py --course
+scattered_debris --ck models/three_drone_scattered_debris.pt --seed 500 --layout 0 --rep 1
+--out videos/sc_l0_r1`.
 Watch a model fly: `python ppo3d/train.py watch
 --scene aperture_field` (PyBullet GUI), or record a GIF:
 `python ppo3d/record.py --scene aperture_field --controller policy --outdir videos`.
@@ -176,8 +229,11 @@ builds layouts `s * 10000 + i`.
 | combined field: design choices (selection) | 300-307 |
 | combined field: one intermediate check | 400-407 |
 | combined field: test (fresh set, used for no choice) | 500-507 |
+| three drones in one course: held-out check and every choice | 300-307 |
+| three drones in one course: test (fresh set, used for no choice) | 500-507 |
 
-In the combined field each worker seed builds 8 combined layouts, each dropped 4 times.
+In the combined field, and with three drones in one course, each worker seed builds 8
+layouts, each dropped 4 times.
 
 ## Training
 
@@ -246,3 +302,17 @@ Each saves `ippo_best_eval.pt`, picked by a held-out check on seeds 300-307. Eva
 with `python ppo3d/evaluate_multi.py --ippo runs/multi_ippo/ippo_best_eval.pt ...` (same
 options as above; the reported run-1 checkpoint is from 2M drone-steps). These
 checkpoints are not shipped, and retraining will not reproduce them bit-for-bit.
+
+### Three drones in one course (training)
+
+```
+python ppo3d/train_multi.py --course scattered_debris --out runs/three_sc --steps 3000000 --eval-every 250000 --lr 3e-5 --shield 6,6,6
+python ppo3d/train_multi.py --course aperture_field --out runs/three_ap --steps 2000000 --eval-every 250000 --lr 3e-5 --shield 6,6,6
+```
+
+Both start from the course's model in `models/` and save `ippo_best_eval.pt`, picked by the
+held-out check on seeds 300-307. The shipped `models/three_drone_scattered_debris.pt` is
+that checkpoint at 0.25M drone-steps (the run was stopped at 2.0M), and
+`models/three_drone_aperture_field.pt` at 1.0M; both keep only the network and normaliser.
+Retraining will not reproduce them bit-for-bit. A first scattered_debris run at learning
+rate 1e-4 drifted down on the held-out check and was stopped.
